@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChoreEasy · 22 Roberts Crescent</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #2b2a27;
+    --muted: #8a867d;
+    --accent: #3d7a52;
+    --accent-soft: #e3efe7;
+    --line: #e7e3da;
+    --due: #b3541e;
+    --due-soft: #f9ece2;
+    --done: #9aa79f;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1b19;
+      --card: #26251f;
+      --ink: #ece9e1;
+      --muted: #a09b8f;
+      --accent: #7fb896;
+      --accent-soft: #2c3a31;
+      --line: #38362f;
+      --due: #e08b52;
+      --due-soft: #3d2e22;
+      --done: #6f7a72;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    padding-bottom: 90px;
+  }
+  header {
+    padding: 22px 18px 14px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; }
+  header .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  .countdown {
+    display: inline-block;
+    margin-top: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 0 14px; }
+  .tabbar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 0 max(10px, env(safe-area-inset-bottom));
+    z-index: 10;
+  }
+  .tabbar button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    padding: 4px 14px;
+    border-radius: 10px;
+  }
+  .tabbar button .icon { font-size: 1.3rem; }
+  .tabbar button.active { color: var(--accent); font-weight: 600; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin: 12px 0;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+  }
+  .task {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .task:last-child { border-bottom: none; }
+  .task .box {
+    flex: none;
+    width: 24px; height: 24px;
+    border: 2px solid var(--muted);
+    border-radius: 8px;
+    margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.95rem;
+    color: transparent;
+    transition: all 0.15s;
+  }
+  .task.done .box {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .task .label { flex: 1; }
+  .task .label .name { font-weight: 500; }
+  .task.done .label .name { text-decoration: line-through; color: var(--done); }
+  .task .label .hint { font-size: 0.82rem; color: var(--muted); margin-top: 1px; }
+  .task.done .label .hint { color: var(--done); }
+  .badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .badge.due { background: var(--due-soft); color: var(--due); }
+  .badge.ok { background: var(--accent-soft); color: var(--accent); }
+  .progress {
+    height: 6px;
+    background: var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s;
+  }
+  .allDone {
+    text-align: center;
+    color: var(--accent);
+    font-weight: 600;
+    padding: 6px 0 2px;
+  }
+  .card.missed { border-color: var(--due); }
+  .card.missed h2 { color: var(--due); }
+  .card.missed .task .box { border-color: var(--due); }
+  .card.missed .task.done .box { background: var(--accent); border-color: var(--accent); }
+  /* Bins */
+  .binrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .binrow:last-child { border-bottom: none; }
+  .binrow.past { opacity: 0.42; }
+  .binrow.next {
+    background: var(--accent-soft);
+    margin: 0 -16px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border-bottom: none;
+  }
+  .binrow .date { flex: 1; }
+  .binrow .date .d { font-weight: 600; }
+  .binrow .date .rel { font-size: 0.8rem; color: var(--muted); }
+  .bin-dot {
+    width: 20px; height: 26px;
+    border-radius: 4px 4px 5px 5px;
+    border: 1px solid rgba(0,0,0,0.15);
+    position: relative;
+  }
+  .bin-dot::after {
+    content: "";
+    position: absolute;
+    top: -3px; left: 2px; right: 2px;
+    height: 4px;
+    border-radius: 2px;
+    background: inherit;
+    filter: brightness(0.85);
+  }
+  .bin-red { background: #c0392b; }
+  .bin-yellow { background: #e6b422; }
+  .bin-green { background: #4a8c3f; }
+  /* Notes */
+  details {
+    border-bottom: 1px solid var(--line);
+    padding: 4px 0;
+  }
+  details:last-child { border-bottom: none; }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 8px 0;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary .chev { margin-left: auto; color: var(--muted); transition: transform 0.15s; }
+  details[open] summary .chev { transform: rotate(90deg); }
+  details ul { margin: 0 0 10px; padding-left: 20px; color: var(--ink); font-size: 0.92rem; }
+  details li { margin: 5px 0; }
+  /* Contacts */
+  .contact {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .contact:last-child { border-bottom: none; }
+  .contact .who { flex: 1; }
+  .contact .who .n { font-weight: 600; }
+  .contact .who .r { font-size: 0.82rem; color: var(--muted); }
+  .contact a.call {
+    background: var(--accent-soft);
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 7px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .contact .who a { color: var(--accent); text-decoration: none; font-size: 0.85rem; word-break: break-all; }
+  .wifi { font-size: 0.92rem; }
+  .wifi .pw {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 6px 10px;
+    border-radius: 8px;
+    display: inline-block;
+    margin-top: 4px;
+    letter-spacing: 0.03em;
+  }
+  .footer-note { text-align: center; color: var(--muted); font-size: 0.8rem; margin: 20px 0; }
+  /* PIN lock */
+  #lock {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+  }
+  #lock .emoji { font-size: 2.6rem; }
+  #lock h2 { margin: 0; font-size: 1.1rem; }
+  #lock p { margin: 0; color: var(--muted); font-size: 0.88rem; text-align: center; }
+  #pinInput {
+    font-size: 1.6rem;
+    letter-spacing: 0.6em;
+    text-align: center;
+    width: 8.2em;
+    padding: 10px 0 10px 0.6em;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--ink);
+    outline: none;
+  }
+  #pinInput:focus { border-color: var(--accent); }
+  #lock.wrong #pinInput {
+    border-color: var(--due);
+    animation: shake 0.3s;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="lock" style="display:none">
+  <div class="emoji">🔐</div>
+  <h2>ChoreEasy</h2>
+  <p>Enter the PIN to unlock<br>(you'll only be asked once on this device)</p>
+  <input id="pinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+</div>
+
+<header>
+  <h1>🏡 ChoreEasy</h1>
+  <div class="sub">Housesitting · 22 Roberts Crescent</div>
+  <div class="countdown" id="countdown"></div>
+</header>
+
+<main>
+
+  <!-- TODAY -->
+  <section class="tab active" id="tab-today">
+    <div class="card missed" id="missedCard" style="display:none">
+      <h2 id="missedHeading">Missed earlier</h2>
+      <div id="missedList"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="todayHeading">Today</h2>
+      <div id="dailyList"></div>
+      <div class="progress"><span id="dailyProgress" style="width:0%"></span></div>
+      <div class="allDone" id="allDoneMsg" style="display:none">All done for today 🎉</div>
+    </div>
+
+    <div class="card">
+      <h2>Every so often</h2>
+      <div id="recurringList"></div>
+    </div>
+  </section>
+
+  <!-- BINS -->
+  <section class="tab" id="tab-bins">
+    <div class="card">
+      <h2>Bin nights — put out Tuesday</h2>
+      <div id="binList"></div>
+    </div>
+  </section>
+
+  <!-- NOTES -->
+  <section class="tab" id="tab-notes">
+    <div class="card">
+      <h2>House notes</h2>
+      <div id="notesList"></div>
+    </div>
+  </section>
+
+  <!-- CONTACTS -->
+  <section class="tab" id="tab-contacts">
+    <div class="card">
+      <h2>Contacts</h2>
+      <div id="contactList"></div>
+    </div>
+    <div class="card wifi">
+      <h2>Wi-Fi</h2>
+      <div><strong>Network:</strong> Fritz Box</div>
+      <div class="pw">0624 3424 2337 2197 7444</div>
+    </div>
+    <div class="footer-note">Owners return Tuesday 11 August in the morning 💚</div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button data-tab="today" class="active"><span class="icon">✅</span>Today</button>
+  <button data-tab="bins"><span class="icon">🗑️</span>Bins</button>
+  <button data-tab="notes"><span class="icon">📖</span>Notes</button>
+  <button data-tab="contacts"><span class="icon">📞</span>Contacts</button>
+</nav>
+
+<script>
+// ---------- Data ----------
+
+const DAILY_TASKS = [
+  { id: "cat-food",  name: "Cat: top up dry food & water", hint: "Keep both topped up" },
+  { id: "cat-med",   name: "Cat: medication — 1 tablet", hint: "In the pantry" },
+  { id: "goats",     name: "Feed the goats", hint: "As discussed — check the edible / non-edible list" },
+  { id: "eggs",      name: "Collect eggs (if any)", hint: "Please enjoy them!" },
+  { id: "mail",      name: "Collect the mail" },
+  { id: "cuddles",   name: "Cuddles for the cat & goats 😊", hint: "They love company" },
+];
+
+// Tasks done every N days — tracked by "last done" date
+const RECURRING_TASKS = [
+  { id: "litter",   name: "Check kitty litter", every: 3,
+    hint: "Remove solids with plastic bag; if smelly, empty into FOGO bin. Rinse tray with hose if needed, tip water on lawn." },
+  { id: "chickens", name: "Chickens: check feeder & waterer", every: 7,
+    hint: "Fill as needed. Watch out — the goats will jump up for the chicken grain!" },
+  { id: "plants",   name: "Water indoor plants", every: 3,
+    hint: "Follow the plant app. Only as much water as the pot needs — spillage damages the wooden furniture." },
+];
+
+// Bin night is Tuesday; put bins out Tuesday evening
+const BIN_SCHEDULE = [
+  { date: "2026-07-07", bins: ["red", "yellow"] },
+  { date: "2026-07-14", bins: ["red", "green"] },
+  { date: "2026-07-21", bins: ["red", "yellow"] },
+  { date: "2026-07-28", bins: ["red", "green"] },
+  { date: "2026-08-04", bins: ["red", "yellow"] },
+];
+
+const RETURN_DATE = "2026-08-11"; // owners back Tuesday morning
+const START_DATE = "2026-07-06";  // first day of the housesit
+
+const NOTES = [
+  { icon: "🔒", title: "Safety", items: [
+    "No parties — only visitors discussed previously.",
+    "Always lock all doors & windows when leaving the house.",
+    "Keep the two farm gates closed — they're the back-up if the goats get out of their normal enclosure.",
+  ]},
+  { icon: "🐱", title: "Cat", items: [
+    "Keep dry food and water topped up.",
+    "Check kitty litter every few days; remove solids with a plastic bag. If it gets smelly, empty contents into the FOGO bin. If necessary, use gloves and the garden hose to rinse the litter tray and tip the water on the lawn.",
+    "Clean up any cat vomit with paper towel and spray — gloves are under the sink.",
+    "Medication: 1 tablet per day (in the pantry).",
+  ]},
+  { icon: "🐐", title: "Goats", items: [
+    "Feed as per discussions — refer to the edible / non-edible foods list.",
+    "Both the cat and the goats love company and cuddles 😊",
+  ]},
+  { icon: "🐔", title: "Chickens", items: [
+    "Check the automatic feeder and waterer once a week and fill as needed.",
+    "When filling the feeder: the goats are addicted to the chicken grain and will jump up and try to eat it as you fill it in…!",
+    "Collect eggs (if any) — please enjoy them.",
+  ]},
+  { icon: "🪴", title: "Plants", items: [
+    "Water indoor plants as per the app. Only add as much water as the pot needs — spillage may damage the wooden furniture.",
+    "Outdoor plants should be fine, except those under the roof: the fern, bamboo and big olive tree.",
+  ]},
+  { icon: "🧺", title: "Washing machine", items: [
+    "Follow the manual; only use front-loader-friendly detergent.",
+    "Leave the door and detergent tray open after removing washing.",
+    "Wash microfiber towels and cloths by themselves to avoid lint issues.",
+  ]},
+  { icon: "🧽", title: "Cleaning", items: [
+    "Kitchen & bathrooms: use a micro-fibre cloth and earth spray.",
+    "Toilets: clean with spray, brush and paper towel.",
+    "Roomba: check floors first for water or cat vomit. Shut the bathroom door so it doesn't go into the wet shower.",
+  ]},
+  { icon: "🍳", title: "Kitchen & food", items: [
+    "Only non-scratch utensils on the non-stick frypan.",
+    "No wooden items or Japanese knives in the dishwasher.",
+    "Feel free to use condiments and food — please replace whatever you finish.",
+  ]},
+  { icon: "⚡", title: "Power outage", items: [
+    "If there's a power outage, check that the two freezers in the garage are back on.",
+  ]},
+];
+
+const CONTACTS = [
+  { name: "Nora", role: "Owner", phone: "0488 478 520", email: "norajackson2014@gmail.com" },
+  { name: "Cimarron", role: "Owner", phone: "0429 338 757", email: "cimmo_jackson@hotmail.com" },
+  { name: "Marcus Salonen", role: "Friend nearby — if you need help and can't reach the owners", phone: "0400 347 100" },
+  { name: "David & Jenny Brasher", role: "Neighbours below", phone: "0408 128 467" },
+];
+
+// ---------- Helpers ----------
+
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch { return fallback; }
+  },
+  set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
+};
+
+function isoKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function todayKey() {
+  return isoKey(new Date());
+}
+
+function parseLocalDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function daysBetween(a, b) {
+  return Math.round((b - a) / 86400000);
+}
+
+function fmtDate(iso) {
+  return parseLocalDate(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------- Today tab ----------
+
+function isBinNight(dateKey) {
+  return BIN_SCHEDULE.find(b => b.date === dateKey);
+}
+
+function dailyTasksFor(dateKey) {
+  const tasks = [...DAILY_TASKS];
+  const bin = isBinNight(dateKey);
+  if (bin) {
+    tasks.push({
+      id: "bins",
+      name: `Put the bins out tonight: ${bin.bins.map(cap).join(" + ")}`,
+      hint: "Bin night is Tuesday",
+    });
+  }
+  return tasks;
+}
+
+function renderDaily() {
+  const key = todayKey();
+  const done = store.get(`daily-${key}`, {});
+  const tasks = dailyTasksFor(key);
+  const list = document.getElementById("dailyList");
+  list.innerHTML = "";
+
+  let doneCount = 0;
+  tasks.forEach(t => {
+    const isDone = !!done[t.id];
+    if (isDone) doneCount++;
+    const el = document.createElement("div");
+    el.className = "task" + (isDone ? " done" : "");
+    el.innerHTML = `
+      <div class="box">✓</div>
+      <div class="label">
+        <div class="name"></div>
+        ${t.hint ? '<div class="hint"></div>' : ""}
+      </div>`;
+    el.querySelector(".name").textContent = t.name;
+    if (t.hint) el.querySelector(".hint").textContent = t.hint;
+    el.onclick = () => {
+      done[t.id] = !done[t.id];
+      store.set(`daily-${key}`, done);
+      renderDaily();
+    };
+    list.appendChild(el);
+  });
+
+  const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+  document.getElementById("dailyProgress").style.width = pct + "%";
+  document.getElementById("allDoneMsg").style.display = doneCount === tasks.length ? "" : "none";
+  document.getElementById("todayHeading").textContent =
+    "Today · " + new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+
+// Unticked daily tasks from previous days. Tapping one marks it done under its
+// original date (or un-marks it again while the list is still on screen).
+function renderMissed() {
+  const card = document.getElementById("missedCard");
+  const list = document.getElementById("missedList");
+  list.innerHTML = "";
+
+  const missed = [];
+  const end = parseLocalDate(todayKey());
+  for (let d = parseLocalDate(START_DATE); d < end; d.setDate(d.getDate() + 1)) {
+    const key = isoKey(d);
+    const done = store.get(`daily-${key}`, {});
+    dailyTasksFor(key).forEach(t => {
+      if (!done[t.id]) missed.push({ date: key, task: t });
+    });
+  }
+
+  card.style.display = missed.length ? "" : "none";
+  if (!missed.length) return;
+
+  let open = missed.length;
+  const heading = document.getElementById("missedHeading");
+  const updateHeading = () => {
+    heading.textContent = open
+      ? `Missed earlier · ${open} task${open === 1 ? "" : "s"}`
+      : "Missed earlier · all caught up ✓";
+  };
+  updateHeading();
+
+  missed.forEach(({ date, task }) => {
+    const el = document.createElement("div");
+    el.className = "task";
+    el.innerHTML = `
+      <div class="box">✓</div>
+      <div class="label">
+        <div class="name"></div>
+        <div class="hint"></div>
+      </div>`;
+    el.querySelector(".name").textContent =
+      (task.id === "cat-med" ? "⚠️ " : "") + task.name;
+    el.querySelector(".hint").textContent = fmtDate(date);
+    el.onclick = () => {
+      const done = store.get(`daily-${date}`, {});
+      done[task.id] = !done[task.id];
+      store.set(`daily-${date}`, done);
+      el.classList.toggle("done", !!done[task.id]);
+      open += done[task.id] ? -1 : 1;
+      updateHeading();
+    };
+    list.appendChild(el);
+  });
+}
+
+function renderRecurring() {
+  const list = document.getElementById("recurringList");
+  const lastDone = store.get("recurring", {});
+  list.innerHTML = "";
+
+  RECURRING_TASKS.forEach(t => {
+    const last = lastDone[t.id] ? parseLocalDate(lastDone[t.id]) : null;
+    const today = parseLocalDate(todayKey());
+    const since = last ? daysBetween(last, today) : null;
+    const due = since === null || since >= t.every;
+
+    const status = since === null
+      ? "Not done yet"
+      : since === 0 ? "Done today"
+      : since === 1 ? "Done yesterday"
+      : `Done ${since} days ago`;
+
+    const el = document.createElement("div");
+    el.className = "task" + (!due ? " done" : "");
+    el.innerHTML = `
+      <div class="box">✓</div>
+      <div class="label">
+        <div class="name"></div>
+        <div class="hint"></div>
+      </div>`;
+    el.querySelector(".name").innerHTML =
+      `<span class="tname"></span> <span class="badge ${due ? "due" : "ok"}">${due ? "due" : status}</span>`;
+    el.querySelector(".tname").textContent = t.name;
+    el.querySelector(".hint").textContent = `${t.hint} · roughly every ${t.every} days` + (due && since !== null ? ` · ${status.toLowerCase()}` : "");
+    el.onclick = () => {
+      // Tap marks it done today; tapping again the same day undoes it
+      if (since === 0) {
+        if (lastDone[t.id + "_prev"]) lastDone[t.id] = lastDone[t.id + "_prev"];
+        else delete lastDone[t.id];
+        delete lastDone[t.id + "_prev"];
+      } else {
+        if (lastDone[t.id]) lastDone[t.id + "_prev"] = lastDone[t.id];
+        lastDone[t.id] = todayKey();
+      }
+      store.set("recurring", lastDone);
+      renderRecurring();
+    };
+    list.appendChild(el);
+  });
+}
+
+// ---------- Bins tab ----------
+
+function renderBins() {
+  const list = document.getElementById("binList");
+  const today = parseLocalDate(todayKey());
+  list.innerHTML = "";
+
+  const next = BIN_SCHEDULE.find(b => daysBetween(today, parseLocalDate(b.date)) >= 0);
+
+  BIN_SCHEDULE.forEach(b => {
+    const d = parseLocalDate(b.date);
+    const diff = daysBetween(today, d);
+    const rel = diff < 0 ? "done" : diff === 0 ? "tonight!" : diff === 1 ? "tomorrow" : `in ${diff} days`;
+
+    const el = document.createElement("div");
+    el.className = "binrow" + (diff < 0 ? " past" : "") + (b === next ? " next" : "");
+    el.innerHTML = `
+      <div class="date">
+        <div class="d">${fmtDate(b.date)}</div>
+        <div class="rel">${b.bins.map(cap).join(" + ")} · ${rel}</div>
+      </div>
+      ${b.bins.map(c => `<div class="bin-dot bin-${c}" title="${cap(c)}"></div>`).join("")}`;
+    list.appendChild(el);
+  });
+}
+
+// ---------- Notes tab ----------
+
+function renderNotes() {
+  const list = document.getElementById("notesList");
+  list.innerHTML = "";
+  NOTES.forEach(n => {
+    const d = document.createElement("details");
+    const items = n.items.map(() => "<li></li>").join("");
+    d.innerHTML = `<summary>${n.icon} <span></span><span class="chev">›</span></summary><ul>${items}</ul>`;
+    d.querySelector("summary span").textContent = n.title;
+    d.querySelectorAll("li").forEach((li, i) => li.textContent = n.items[i]);
+    list.appendChild(d);
+  });
+}
+
+// ---------- Contacts tab ----------
+
+function renderContacts() {
+  const list = document.getElementById("contactList");
+  list.innerHTML = "";
+  CONTACTS.forEach(c => {
+    const el = document.createElement("div");
+    el.className = "contact";
+    el.innerHTML = `
+      <div class="who">
+        <div class="n"></div>
+        <div class="r"></div>
+        ${c.email ? `<a href="mailto:${c.email}">${c.email}</a>` : ""}
+      </div>
+      <a class="call" href="tel:${c.phone.replace(/\s/g, "")}">${c.phone}</a>`;
+    el.querySelector(".n").textContent = c.name;
+    el.querySelector(".r").textContent = c.role;
+    list.appendChild(el);
+  });
+}
+
+// ---------- Countdown ----------
+
+function renderCountdown() {
+  const days = daysBetween(parseLocalDate(todayKey()), parseLocalDate(RETURN_DATE));
+  const el = document.getElementById("countdown");
+  if (days > 1) el.textContent = `${days} days until Nora & Cimarron return (Tue 11 Aug)`;
+  else if (days === 1) el.textContent = "Owners return tomorrow morning!";
+  else if (days === 0) el.textContent = "Owners return this morning — welcome them home!";
+  else el.textContent = "Housesit complete — thanks for everything! 💚";
+}
+
+// ---------- PIN lock ----------
+// Deterrent for the hosted version, not encryption. To change the PIN, run
+// djb2("<new pin>") in the console and replace PIN_HASH with the result.
+
+const PIN_HASH = 2088442077;
+
+function djb2(s) {
+  let h = 5381;
+  for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+function initLock() {
+  if (store.get("pin-ok", false)) return;
+  const lock = document.getElementById("lock");
+  const input = document.getElementById("pinInput");
+  lock.style.display = "";
+  input.focus();
+  input.addEventListener("input", () => {
+    lock.classList.remove("wrong");
+    if (input.value.length < 4) return;
+    if (djb2(input.value) === PIN_HASH) {
+      store.set("pin-ok", true);
+      lock.style.display = "none";
+    } else {
+      lock.classList.add("wrong");
+      input.value = "";
+    }
+  });
+}
+initLock();
+
+// ---------- Tabs ----------
+
+document.querySelectorAll(".tabbar button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tabbar button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("section.tab").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    window.scrollTo(0, 0);
+  };
+});
+
+// ---------- Init ----------
+
+function renderAll() {
+  renderDaily();
+  renderMissed();
+  renderRecurring();
+  renderBins();
+  renderCountdown();
+}
+renderNotes();
+renderContacts();
+renderAll();
+
+// Refresh if the app is left open across midnight / brought back to foreground
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) renderAll();
+});
+</script>
+</body>
+</html>
